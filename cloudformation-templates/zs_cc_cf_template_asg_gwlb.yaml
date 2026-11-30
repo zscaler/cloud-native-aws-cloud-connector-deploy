@@ -45,6 +45,12 @@ Metadata:
           - AsgWarmPoolMinSize
           - AsgWarmPoolMaxGroupPreparedCapacity
           - AsgLogGroupRetentionInDays
+          - AsgResourceSyncEnabled
+          - AsgResourceSyncScheduleExpression
+          - AsgSyncDryRun
+          - AsgSyncMaxDeletionsPerRun
+          - AsgSyncExcludedInstances
+          - AsgPlaceholderUuidGracePeriodMin
       - Label:
           default: Gateway Load Balancer Configuration
         Parameters:
@@ -86,6 +92,18 @@ Metadata:
         default: Lambda S3 Bucket Name
       AsgS3Key:
         default: Lambda S3 Key
+      AsgResourceSyncEnabled:
+        default: Resource Sync Reconciliation Enabled
+      AsgResourceSyncScheduleExpression:
+        default: Resource Sync Schedule Expression
+      AsgSyncDryRun:
+        default: Resource Sync Dry Run Mode
+      AsgSyncMaxDeletionsPerRun:
+        default: Resource Sync Max Deletions Per Run
+      AsgSyncExcludedInstances:
+        default: Resource Sync Excluded Instance IDs
+      AsgPlaceholderUuidGracePeriodMin:
+        default: Placeholder UUID Grace Period Minutes
       AsgZonalEnabled:
         default: Availability Zone based Auto Scaling Groups
       GwlbAcceptanceRequiredVpcEps:
@@ -408,6 +426,41 @@ Parameters:
         Description: >-
           The source IPv4 CIDR permitted for SSH (TCP/22) inbound to the Cloud Connector management interface.
           Restrict to a known CIDR (e.g. your VPC CIDR or bastion host IP) to minimize attack surface.
+      AsgResourceSyncEnabled:
+        Type: String
+        Description: "Select \"true\" to enable scheduled resource sync reconciliation between Zscaler EC VM records and ASG membership (default), else \"false\""
+        Default: true
+        AllowedValues:
+          - true
+          - false
+      AsgResourceSyncScheduleExpression:
+        Type: String
+        Description: >-
+          EventBridge schedule expression for the resource sync reconciler
+        Default: "rate(5 minutes)"
+      AsgSyncDryRun:
+        Type: String
+        Description: "Select \"true\" to only log stale Zscaler EC VM records the sync would delete, else \"false\" (default)"
+        Default: false
+        AllowedValues:
+          - true
+          - false
+      AsgSyncMaxDeletionsPerRun:
+        Type: String
+        Description: >-
+          Maximum Zscaler EC VM records the resource sync may delete per run across all groups. Leave empty for unlimited deletions.
+        Default: ""
+      AsgSyncExcludedInstances:
+        Type: String
+        Description: >-
+          JSON array of EC2 instance IDs whose Zscaler EC VM records are never deleted by resource sync, e.g. ["i-0123456789abcdef0"]
+        Default: "[]"
+      AsgPlaceholderUuidGracePeriodMin:
+        Type: Number
+        MinValue: 0
+        Description: >-
+          Minutes a Zscaler EC VM record with an unresolved (placeholder) uuid must exceed, per its registerTime, before resource sync may delete it
+        Default: 15
           
 Conditions:
   ZscalerHttpProbePortNotEmpty: !Not
@@ -426,6 +479,13 @@ Conditions:
   CreateAsgWarmPool: !Equals
     - !Ref AsgWarmPoolEnabled
     - true
+  CreateResourceSyncRule: !Equals
+    - !Ref AsgResourceSyncEnabled
+    - true
+  SyncMaxDeletionsSet: !Not
+    - !Equals
+        - !Ref AsgSyncMaxDeletionsPerRun
+        - ""
   UseRootAsServicePrincipal: !Equals
     - !Join ["", !Ref GwlbVpcEpServicePrincipals]
     - ""
@@ -995,6 +1055,10 @@ Resources:
           HC_UNHEALTHY_THRESHOLD: '7'  # unhealthy datapoints threshold 
           HC_UNHEALTHY_CONTIGUOUS_DP: '5'  # continuous unhealthy datapoint counts
           MISSING_DATAPOINTS_UNHEALTHY: true # treat missing datapoints as unhealthy
+          SYNC_DRY_RUN: !Ref AsgSyncDryRun
+          SYNC_EXCLUDED_INSTANCES: !Ref AsgSyncExcludedInstances
+          PLACEHOLDER_UUID_GRACE_PERIOD_MIN: !Ref AsgPlaceholderUuidGracePeriodMin
+          SYNC_MAX_DELETIONS_PER_RUN: !If [SyncMaxDeletionsSet, !Ref AsgSyncMaxDeletionsPerRun, !Ref "AWS::NoValue"]
       Code:
         S3Bucket: !Ref AsgS3BucketName
         S3Key: !Ref AsgS3Key
@@ -1086,6 +1150,33 @@ Resources:
       SourceArn:
         Fn::GetAtt:
           - CcAsgCloudwatchSchedulerEventRule
+          - Arn
+  ## Event-bridge Resource Sync Reconciliation rule and lambda permission
+  CcAsgResourceSyncEventRule:
+    Condition: CreateResourceSyncRule
+    Type: AWS::Events::Rule
+    Properties:
+      Description: "EventBridge rule to trigger Lambda resource sync reconciliation"
+      ScheduleExpression: !Ref AsgResourceSyncScheduleExpression
+      State: "ENABLED"
+      Targets:
+        - Arn:
+            Fn::GetAtt:
+              - CcAsgLambdaFunction
+              - Arn
+          Id: !Ref CcAsgLambdaFunction
+          Input: '{"source":"zscaler.cc.resource.sync","detail-type":"Resource Sync"}'
+  CcAsgPermissionForResourceSyncRuleToInvokeLambda:
+    Condition: CreateResourceSyncRule
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName:
+        Ref: CcAsgLambdaFunction
+      Action: "lambda:InvokeFunction"
+      Principal: "events.amazonaws.com"
+      SourceArn:
+        Fn::GetAtt:
+          - CcAsgResourceSyncEventRule
           - Arn
 
   CcGwlbTargetGroup:
