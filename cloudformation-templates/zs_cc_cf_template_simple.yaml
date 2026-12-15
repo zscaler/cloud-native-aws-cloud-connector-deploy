@@ -22,6 +22,7 @@ Metadata:
           - ZscalerSecretManagerSecretName
           - HttpProbePort
           - FipsEnabled
+          - ConntrackMetricsEnabled
           - ZscalerEBSEncryptionEnabled
           - ZscalerCloudTagsEnabled
           - ZscalerSupportServerRuleEnabled
@@ -49,6 +50,8 @@ Metadata:
         default: HTTP Monitor Probe Port
       FipsEnabled:
         default: Enable FIPS Mode
+      ConntrackMetricsEnabled:
+        default: Enable ENA Conntrack CloudWatch Metrics
       ZscalerEBSEncryptionEnabled:
         default: EBS Encryption Enabled
       ZscalerCloudTagsEnabled:
@@ -139,6 +142,13 @@ Parameters:
   FipsEnabled:
         Type: String
         Description: "Select \"True\" to enable FIPS mode for Cloud Connector provisioning, else \"False\" (default)"
+        Default: "False"
+        AllowedValues:
+          - "True"
+          - "False"
+  ConntrackMetricsEnabled:
+        Type: String
+        Description: "Select \"True\" to publish ENA conntrack/allowance metrics (conntrack_allowance_available, conntrack_allowance_exceeded, pps/bw/linklocal allowance exceeded) to the Zscaler/ConnTrackMetrics CloudWatch namespace, else \"False\" (default). Applied to newly launched Cloud Connectors only"
         Default: "False"
         AllowedValues:
           - "True"
@@ -627,6 +637,7 @@ Resources:
             - !Join ['=', ['SECRET_NAME', !Ref ZscalerSecretManagerSecretName]]
             - !Join ['=', ['HTTP_PROBE_PORT', !If [HttpProbePortNotEmpty, !Ref HttpProbePort, '50000']]]
             - !Join ['=', ['FIPS_ENABLED', !Ref FipsEnabled]]
+            - !Join ['=', ['CONNTRACK_METRICS_ENABLED', !Ref ConntrackMetricsEnabled]]
       NetworkInterfaces:
         - NetworkInterfaceId: !Ref 'ServiceXface'
           DeviceIndex: '0'
