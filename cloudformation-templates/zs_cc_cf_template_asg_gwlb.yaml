@@ -388,7 +388,7 @@ Parameters:
           - "False"
       ConntrackMetricsEnabled:
         Type: String
-        Description: "Select \"True\" to publish ENA conntrack/allowance metrics (conntrack_allowance_available, conntrack_allowance_exceeded, pps/bw/linklocal allowance exceeded) to the Zscaler/ConnTrackMetrics CloudWatch namespace, else \"False\" (default). Applied to newly launched Cloud Connectors only"
+        Description: "Select \"True\" to publish ENA conntrack/allowance metrics (conntrack_allowance_available, conntrack_allowance_exceeded) to the Zscaler/ConnTrackMetrics CloudWatch namespace, else \"False\" (default). Applied to newly launched Cloud Connectors only"
         Default: "False"
         AllowedValues:
           - "True"
