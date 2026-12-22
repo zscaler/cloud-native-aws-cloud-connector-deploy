@@ -28,6 +28,7 @@ Metadata:
           - ZscalerCloudConnectorProvUrl
           - ZscalerHttpProbePort
           - FipsEnabled
+          - ConntrackMetricsEnabled
           - ZscalerEBSEncryptionEnabled
       - Label:
           default: Auto Scaling Group Configuration
@@ -123,6 +124,8 @@ Metadata:
         default: HTTP Monitor Probe Port
       FipsEnabled:
         default: Enable FIPS Mode
+      ConntrackMetricsEnabled:
+        default: Enable ENA Conntrack CloudWatch Metrics
       ZscalerKeyPairName:
         default: Zscaler Cloud Connector Instance Key Pair
       ZscalerSecretManagerSecretName:
@@ -379,6 +382,13 @@ Parameters:
       FipsEnabled:
         Type: String
         Description: "Select \"True\" to enable FIPS mode for Cloud Connector provisioning, else \"False\" (default)"
+        Default: "False"
+        AllowedValues:
+          - "True"
+          - "False"
+      ConntrackMetricsEnabled:
+        Type: String
+        Description: "Select \"True\" to publish ENA conntrack/allowance metrics (conntrack_allowance_available, conntrack_allowance_exceeded) to the Zscaler/ConnTrackMetrics CloudWatch namespace, else \"False\" (default). Applied to newly launched Cloud Connectors only"
         Default: "False"
         AllowedValues:
           - "True"
@@ -859,6 +869,10 @@ Resources:
                 - '='
                 - - 'FIPS_ENABLED'
                   - !Ref FipsEnabled
+              - !Join
+                - '='
+                - - 'CONNTRACK_METRICS_ENABLED'
+                  - !Ref ConntrackMetricsEnabled
         TagSpecifications:
           - ResourceType: instance
             Tags:
