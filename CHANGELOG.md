@@ -2,7 +2,7 @@
 
 ------------
 ENHANCEMENTS:
-* new opt-in `ConntrackMetricsEnabled` parameter (`"False"` by default) in the simple and ASG/GWLB templates. When `"True"` it is passed to the appliance in userdata (`CONNTRACK_METRICS_ENABLED`) so the Cloud Connector publishes ENA conntrack/allowance metrics to the new `Zscaler/ConnTrackMetrics` CloudWatch namespace, for both ASG and standalone deployments. Existing `Zscaler/CloudConnectors` metrics are unchanged. No IAM change is needed (the CF policy has no namespace condition). New launches only (ZTW-20931)
+* new opt-in `ConntrackMetricsEnabled` parameter (`"False"` by default) in the simple and ASG/GWLB templates. When `"True"` it is passed to the appliance in userdata (`CONNTRACK_METRICS_ENABLED`) so the Cloud Connector publishes ENA conntrack/allowance metrics to the new `Zscaler/ConnTrackMetrics` CloudWatch namespace, for both ASG and standalone deployments. Existing `Zscaler/CloudConnectors` metrics are unchanged. IAM: the ASG/GWLB template needs no change (`CcCloudwatchMetricsPolicy` already allows `cloudwatch:PutMetricData` without a namespace condition). The simple template has no CloudWatch policy, so it now creates `CcConntrackMetricsPolicy` (`cloudwatch:PutMetricData` limited to the `Zscaler/ConnTrackMetrics` namespace) and attaches it to `CcIamRole` only when `ConntrackMetricsEnabled` is `"True"`. New launches only (ZTW-20931)
 
 ## 1.3.5 - 2026-09-18
 
