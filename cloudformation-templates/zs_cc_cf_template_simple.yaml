@@ -189,6 +189,7 @@ Conditions:
     - !Equals [!Ref CCInstanceType, "medium"]
     - !Equals [!Ref CCInstanceType, "large"]
   CreateCCLargeServiceXfaces: !Equals [!Ref CCInstanceType, "large"]
+  CreateConntrackMetricsIAM: !Equals [!Ref ConntrackMetricsEnabled, "True"]
   CreateCloudTagsIAM: !Equals
     - !Ref ZscalerCloudTagsEnabled
     - true
@@ -575,6 +576,23 @@ Resources:
             Resource:
               - '*'
 
+  CcConntrackMetricsPolicy:
+    Condition: CreateConntrackMetricsIAM
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      Description: Zscaler Cloud Connector ENA Conntrack Metrics Policy
+      PolicyDocument:
+        Version: 2012-10-17
+        Statement:
+          - Effect: Allow
+            Action:
+              - 'cloudwatch:PutMetricData'
+            Resource:
+              - '*'
+            Condition:
+              StringEquals:
+                'cloudwatch:namespace': 'Zscaler/ConnTrackMetrics'
+
   CcIamRole:
     Type: 'AWS::IAM::Role'
     Properties:
@@ -593,6 +611,7 @@ Resources:
         - !Ref CcGetSecretsPolicy
         - !Ref CcSsmControlPolicy
         - !If [CreateCloudTagsIAM, !Ref CcCloudTagsPolicy, !Ref AWS::NoValue]
+        - !If [CreateConntrackMetricsIAM, !Ref CcConntrackMetricsPolicy, !Ref AWS::NoValue]
 
   CCHostProfile:
     Type: 'AWS::IAM::InstanceProfile'
